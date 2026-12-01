@@ -1,0 +1,15 @@
+"""Health check response schema."""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class HealthResponse(BaseModel):
+    """Response payload for GET /health."""
+
+    status: Literal["ok", "degraded"]
+    service: str
+    environment: str
+    version: str
+    database: Literal["ok", "error"]

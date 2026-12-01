@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cloudsentinel-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cloudsentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-cloudsentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - cloudsentinel_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cloudsentinel} -d ${POSTGRES_DB:-cloudsentinel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cloudsentinel-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-cloudsentinel}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-cloudsentinel}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
+      API_WRITE_KEY: ${API_WRITE_KEY:-change-me-local-dev-key}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_MIN_SEVERITY: ${ALERT_MIN_SEVERITY:-high}
+      FAILED_LOGIN_THRESHOLD: ${FAILED_LOGIN_THRESHOLD:-10}
+      FAILED_LOGIN_WINDOW_SECONDS: ${FAILED_LOGIN_WINDOW_SECONDS:-300}
+      ACCESS_DENIED_THRESHOLD: ${ACCESS_DENIED_THRESHOLD:-15}
+      ACCESS_DENIED_WINDOW_SECONDS: ${ACCESS_DENIED_WINDOW_SECONDS:-300}
+      ALLOWED_AWS_REGIONS: ${ALLOWED_AWS_REGIONS:-["ap-south-1","us-east-1"]}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  cloudsentinel_pgdata:
